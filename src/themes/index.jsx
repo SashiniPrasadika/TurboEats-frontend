@@ -1,70 +1,33 @@
-import PropTypes from 'prop-types';
 import { useMemo } from 'react';
+import PropTypes from 'prop-types';
+import { CssBaseline, ThemeProvider, createTheme } from '@mui/material';
+import palette from './palette';
+import typographyFn from './typography';
+import overridesFn from './overrides';
 
-// material-ui
-import { createTheme, StyledEngineProvider, ThemeProvider } from '@mui/material/styles';
-import CssBaseline from '@mui/material/CssBaseline';
-
-// project imports
-import useConfig from 'hooks/useConfig';
-import CustomShadows from './custom-shadows';
-import componentsOverride from './overrides';
-import { buildPalette } from './palette';
-import Typography from './typography';
-
-// ==============================|| DEFAULT THEME - MAIN ||============================== //
+// ==============================|| DEFAULT THEME - MAIN  ||============================== //
 
 export default function ThemeCustomization({ children }) {
-  const { state } = useConfig();
-
-  const themeTypography = useMemo(() => Typography(state.fontFamily), [state.fontFamily]);
-
-  const palette = useMemo(() => buildPalette(state.presetColor), [state.presetColor]);
+  const paletteColor = palette();
 
   const themeOptions = useMemo(
     () => ({
-      breakpoints: {
-        values: {
-          xs: 0,
-          sm: 768,
-          md: 1024,
-          lg: 1266,
-          xl: 1440
-        }
-      },
-      direction: 'ltr',
-      mixins: {
-        toolbar: {
-          minHeight: 60,
-          paddingTop: 8,
-          paddingBottom: 8
-        }
-      },
-      typography: themeTypography,
-      colorSchemes: {
-        light: {
-          palette: palette.light,
-          customShadows: CustomShadows(palette.light, 'light')
-        }
-      },
-      cssVariables: {
-        cssVarPrefix: '',
-        colorSchemeSelector: 'data-color-scheme'
-      }
+      palette: paletteColor,
+      typography: typographyFn(),
+      shape: { borderRadius: 10 },
+      shadows: Array(25).fill('none')
     }),
-    [themeTypography, palette]
+    [paletteColor]
   );
 
-  const themes = createTheme(themeOptions);
-  themes.components = componentsOverride(themes);
+  let theme = createTheme(themeOptions);
+  theme = createTheme(theme, { components: overridesFn(theme) });
 
   return (
-    <StyledEngineProvider injectFirst>
-      <ThemeProvider disableTransitionOnChange theme={themes} modeStorageKey="theme-mode" defaultMode='light'>
-        <CssBaseline enableColorScheme />
-        {children}
-      </ThemeProvider>
-    </StyledEngineProvider>
+    <ThemeProvider theme={theme}>
+      <CssBaseline />
+      {children}
+    </ThemeProvider>
   );
 }
 
