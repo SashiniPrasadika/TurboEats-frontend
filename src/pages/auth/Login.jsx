@@ -1,88 +1,106 @@
-// src/pages/auth/Login.jsx
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { Box, Card, CardContent, Typography, TextField, Button, Alert, Divider, InputAdornment, IconButton } from '@mui/material';
-import { Visibility, VisibilityOff } from '@mui/icons-material';
-import { useAuth } from '../../contexts/AuthContext';
+import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
+import { Formik } from 'formik';
+import * as Yup from 'yup';
+import Button from '@mui/material/Button';
+import Link from '@mui/material/Link';
+import Stack from '@mui/material/Stack';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
+import Alert from '@mui/material/Alert';
+import InputAdornment from '@mui/material/InputAdornment';
+import IconButton from '@mui/material/IconButton';
+import VisibilityIcon from '@mui/icons-material/Visibility';
+import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
+import AuthShell from './AuthShell';
+import { useAuth } from 'contexts/AuthContext';
+import { getErrorMessage } from 'api/client';
+import { ROLE_HOME } from 'utils/constants';
 
-export default function LoginPage() {
+const schema = Yup.object({
+  email: Yup.string().email('Enter a valid email').required('Email is required'),
+  password: Yup.string().required('Password is required')
+});
+
+export default function Login() {
   const { login } = useAuth();
   const navigate = useNavigate();
-  const [form, setForm] = useState({ email: '', password: '' });
+  const location = useLocation();
   const [showPw, setShowPw] = useState(false);
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
-
-  const handleChange = e => setForm(f => ({ ...f, [e.target.name]: e.target.value }));
-
-  const handleSubmit = async e => {
-    e.preventDefault();
-    setError(''); setLoading(true);
-    try {
-      const user = await login(form.email, form.password);
-      navigate(user.role === 'admin' ? '/dashboard' : '/');
-    } catch (err) {
-      setError(err?.message || 'Login failed. Please check your credentials.');
-    } finally { setLoading(false); }
-  };
-
-  const fillDemo = (role) => {
-    if (role === 'admin') setForm({ email: 'admin@turboeats.lk', password: 'admin123' });
-    else setForm({ email: 'sashini@student.kdu.ac.lk', password: 'password123' });
-  };
 
   return (
-    <Card sx={{ width: '100%', maxWidth: 420, borderRadius: 3, boxShadow: '0 20px 60px rgba(0,0,0,0.4)' }}>
-      <CardContent sx={{ p: 4 }}>
-        <Box sx={{ textAlign: 'center', mb: 3 }}>
-          <Typography sx={{ fontSize: 40, mb: 1 }}>🍔</Typography>
-          <Typography variant="h5" fontWeight={800} sx={{ mb: 0.5 }}>Welcome back!</Typography>
-          <Typography variant="body2" color="text.secondary">Sign in to your TurboEats account</Typography>
-        </Box>
-
-        {error && <Alert severity="error" sx={{ mb: 2, borderRadius: 2 }}>{error}</Alert>}
-
-        <Box component="form" onSubmit={handleSubmit} sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-          <TextField
-            name="email" label="Email address" type="email" value={form.email}
-            onChange={handleChange} required fullWidth size="small"
-          />
-          <TextField
-            name="password" label="Password" type={showPw ? 'text' : 'password'}
-            value={form.password} onChange={handleChange} required fullWidth size="small"
-            InputProps={{ endAdornment: (
-              <InputAdornment position="end">
-                <IconButton size="small" onClick={() => setShowPw(s => !s)}>
-                  {showPw ? <VisibilityOff fontSize="small" /> : <Visibility fontSize="small" />}
-                </IconButton>
-              </InputAdornment>
-            )}}
-          />
-
-          <Button type="submit" variant="contained" fullWidth size="large" disabled={loading}
-            sx={{ mt: 0.5, py: 1.4, fontWeight: 700, fontSize: 15 }}>
-            {loading ? 'Signing in…' : 'Sign In'}
-          </Button>
-        </Box>
-
-        <Divider sx={{ my: 2.5 }}>
-          <Typography variant="caption" color="text.secondary">Quick demo</Typography>
-        </Divider>
-
-        <Box sx={{ display: 'flex', gap: 1 }}>
-          <Button variant="outlined" size="small" fullWidth onClick={() => fillDemo('admin')} sx={{ fontSize: 12 }}>
-            Admin
-          </Button>
-          <Button variant="outlined" size="small" fullWidth onClick={() => fillDemo('customer')} sx={{ fontSize: 12 }}>
-            Customer
-          </Button>
-        </Box>
-
-        <Typography variant="body2" textAlign="center" sx={{ mt: 3, color: 'text.secondary' }}>
-          Don't have an account?{' '}
-          <Link to="/register" style={{ color: '#FF4B2B', fontWeight: 700 }}>Sign up</Link>
-        </Typography>
-      </CardContent>
-    </Card>
+    <AuthShell title="Welcome back" subtitle="Sign in to order, manage or deliver on TurboEats">
+      <Formik
+        initialValues={{ email: '', password: '' }}
+        validationSchema={schema}
+        onSubmit={async (values, { setSubmitting, setStatus }) => {
+          setStatus(null);
+          try {
+            const user = await login(values.email.trim(), values.password);
+            navigate(location.state?.from?.pathname || ROLE_HOME[user.user_type] || '/', { replace: true });
+          } catch (err) {
+            setStatus(getErrorMessage(err, 'Unable to sign in'));
+          } finally {
+            setSubmitting(false);
+          }
+        }}
+      >
+        {({ values, errors, touched, handleChange, handleBlur, handleSubmit, isSubmitting, status }) => (
+          <form onSubmit={handleSubmit} noValidate>
+            <Stack spacing={2.5}>
+              {status && <Alert severity="error">{status}</Alert>}
+              <TextField
+                label="Email address"
+                name="email"
+                type="email"
+                fullWidth
+                value={values.email}
+                onChange={handleChange}
+                onBlur={handleBlur}
+                error={touched.email && !!errors.email}
+                helperText={touched.email && errors.email}
+                autoFocus
+              />
+              <TextField
+                label="Password"
+                name="password"
+                type={showPw ? 'text' : 'password'}
+                fullWidth
+                value={values.password}
+                onChange={handleChange}
+                onBlur={handleBlur}
+                error={touched.password && !!errors.password}
+                helperText={touched.password && errors.password}
+                slotProps={{
+                  input: {
+                    endAdornment: (
+                      <InputAdornment position="end">
+                        <IconButton onClick={() => setShowPw((s) => !s)} edge="end" size="small">
+                          {showPw ? <VisibilityOffIcon fontSize="small" /> : <VisibilityIcon fontSize="small" />}
+                        </IconButton>
+                      </InputAdornment>
+                    )
+                  }
+                }}
+              />
+              <Stack direction="row" justifyContent="flex-end">
+                <Link component={RouterLink} to="/forgot-password" variant="body2">
+                  Forgot password?
+                </Link>
+              </Stack>
+              <Button type="submit" size="large" variant="contained" fullWidth loading={isSubmitting}>
+                Sign in
+              </Button>
+              <Typography variant="body2" align="center">
+                New to TurboEats?{' '}
+                <Link component={RouterLink} to="/register">
+                  Create an account
+                </Link>
+              </Typography>
+            </Stack>
+          </form>
+        )}
+      </Formik>
+    </AuthShell>
   );
 }
